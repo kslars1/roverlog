@@ -5,7 +5,7 @@ const header = () => {
         <nav class="navbar navbar-expand-md rl-navbar">
             <div class="container">
                 <a class="navbar-brand" href="index.html">
-                    <img src="images/roverlog-logo.png" alt="RoverLog logo" class="rl-logo">
+                    <img src="images/roverlog-logo.png"RoverLog logo" class="rl-logo">
                 </a>
                 <button class="navbar-toggler" type="button" data-bs-toggle="collapse"
                         data-bs-target="#nav" aria-controls="nav" aria-expanded="false" aria-label="Toggle navigation">
