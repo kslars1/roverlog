@@ -9,11 +9,7 @@ const init = () => {
     let newCar = document.getElementById("addCar");
     newCar.addEventListener("click", addCar);
 
-    let addRecords = document.getElementById("updateRecords");
-    addRecords.addEventListener("click", updateRecords)
-
-    let myRecords = document.getElementById("viewRecords");
-    myRecords.addEventListener("click", viewRecords)
+    document.getElementById("viewLogs").addEventListener("click", viewLogs);
 
     garage.print()
 

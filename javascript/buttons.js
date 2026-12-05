@@ -1,11 +1,3 @@
-// Replaces whatever is in #newForm with a single heading
-let showHeading = (text) => {
-    let container = document.getElementById("newForm");
-    let h1 = document.createElement("h1");
-    h1.innerText = text;
-    container.replaceChildren(h1);
-}
-
 let viewGarage = () => {
     let container = document.getElementById("newForm");
     let title = document.createElement("h1");
@@ -36,7 +28,13 @@ let viewGarage = () => {
         details.className = "mb-0";
         details.textContent = `${car.odometer.toLocaleString()} miles · ${car.jobs.length} jobs logged`;
 
-        card.append(name, details);
+        let logBtn = document.createElement("button");
+        logBtn.type = "button";
+        logBtn.className = "btn btn-rover mt-3";
+        logBtn.textContent = "Log Job";
+        logBtn.addEventListener("click", () => logJob(car));
+
+        card.append(name, details, logBtn);
         col.append(card);
         list.append(col);
     });
@@ -109,6 +107,80 @@ let submitCar = (event) => {
     message.append(link);
 }
 
-let updateRecords = () => showHeading("Update Records");
+let logJob = (car) => {
+    let container = document.getElementById("newForm");
+    let title = document.createElement("h1");
+    title.textContent = `Log Job: ${car}`;
 
-let viewRecords = () => showHeading("View Records");
+    let form = document.createElement("form");
+    form.className = "d-flex flex-column gap-3";
+    form.noValidate = true;
+    form.innerHTML = `
+        <div>
+            <label for="jobName" class="form-label">Job</label>
+            <input type="text" id="jobName" name="job" class="form-control" required placeholder="e.g., Oil Change or Tire Rotation">
+        </div>
+        <div>
+            <label for="jobDate" class="form-label">Date</label>
+            <input type="date" id="jobDate" name="date" class="form-control" required>
+        </div>
+        <div>
+            <label for="jobDescription" class="form-label">Description</label>
+            <textarea id="jobDescription" name="description" class="form-control" rows="3"></textarea>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            <button type="submit" class="btn btn-rover">Save Job</button>
+            <button type="button" id="cancelJob" class="btn btn-outline-secondary">Back to Garage</button>
+        </div>`;
+
+    let message = document.createElement("div");
+    message.className = "mt-3";
+    message.setAttribute("role", "status");
+
+    form.addEventListener("submit", (event) => {
+        event.preventDefault();
+        if (!form.checkValidity()) {
+            form.classList.add("was-validated");
+            return;
+        }
+        let data = new FormData(form);
+        car.addJob(data.get("job").trim(), data.get("date"), data.get("description").trim());
+        form.reset();
+        form.classList.remove("was-validated");
+        message.textContent = `Job logged for ${car} (${car.jobs.length} total).`;
+        message.className = "mt-3 alert alert-success";
+    });
+    form.querySelector("#cancelJob").addEventListener("click", viewGarage);
+
+    container.replaceChildren(title, form, message);
+}
+
+let viewLogs = () => {
+    let container = document.getElementById("newForm");
+    let title = document.createElement("h1");
+    title.textContent = "Job Logs";
+    let nodes = [title];
+
+    garage.cars.forEach((car) => {
+        let heading = document.createElement("h2");
+        heading.className = "h5 mt-4";
+        heading.textContent = String(car);
+        nodes.push(heading);
+
+        if (car.jobs.length === 0) {
+            let none = document.createElement("p");
+            none.textContent = "No jobs logged yet.";
+            nodes.push(none);
+            return;
+        }
+        let ul = document.createElement("ul");
+        car.jobs.forEach((job) => {
+            let li = document.createElement("li");
+            li.textContent = `${job.date}: ${job.name}${job.description ? " - " + job.description : ""}`;
+            ul.append(li);
+        });
+        nodes.push(ul);
+    });
+
+    container.replaceChildren(...nodes);
+}
