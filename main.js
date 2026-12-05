@@ -13,6 +13,11 @@ const init = () => {
 
     garage.print()
 
+    // Deep link from the homepage: app.html#garage opens the garage view
+    if (window.location.hash === "#garage") {
+        viewGarage();
+    }
+
 }
 
 window.onload = init;
