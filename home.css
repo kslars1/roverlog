@@ -33,21 +33,31 @@ h1, h2, h3 {
 }
 
 .btn-rover {
-    background: var(--orange);
-    border-color: var(--orange);
-    color: #fff;
+    --bs-btn-color: #fff;
+    --bs-btn-bg: var(--orange);
+    --bs-btn-border-color: var(--orange);
+    --bs-btn-hover-color: #fff;
+    --bs-btn-hover-bg: #c76a16;
+    --bs-btn-hover-border-color: #c76a16;
+    --bs-btn-focus-shadow-rgb: 224, 122, 31;
+    --bs-btn-active-color: #fff;
+    --bs-btn-active-bg: #c76a16;
+    --bs-btn-active-border-color: #c76a16;
+    --bs-btn-disabled-color: #fff;
+    --bs-btn-disabled-bg: var(--orange);
+    --bs-btn-disabled-border-color: var(--orange);
     font-weight: 600;
 }
 
-.btn-rover:hover {
-    background: #c76a16;
-    border-color: #c76a16;
-    color: #fff;
-}
-
 .btn-outline-light-rover {
-    border: 1px solid rgba(255, 255, 255, 0.6);
-    color: #fff;
+    --bs-btn-color: #fff;
+    --bs-btn-border-color: rgba(255, 255, 255, 0.6);
+    --bs-btn-hover-color: #fff;
+    --bs-btn-hover-bg: rgba(255, 255, 255, 0.12);
+    --bs-btn-hover-border-color: #fff;
+    --bs-btn-active-color: #fff;
+    --bs-btn-active-bg: rgba(255, 255, 255, 0.2);
+    --bs-btn-active-border-color: #fff;
 }
 
 .section-dark {
@@ -169,35 +179,40 @@ footer {
 }
 
 .btn-tab {
-    background: transparent;
-    border: 2px solid var(--green);
-    color: var(--green);
+    --bs-btn-color: var(--green);
+    --bs-btn-bg: transparent;
+    --bs-btn-border-width: 2px;
+    --bs-btn-border-color: var(--green);
+    --bs-btn-hover-color: var(--green);
+    --bs-btn-hover-bg: rgba(16, 38, 27, 0.08);
+    --bs-btn-hover-border-color: var(--green);
+    --bs-btn-active-color: #fff;
+    --bs-btn-active-bg: var(--orange);
+    --bs-btn-active-border-color: var(--orange);
     font-weight: 600;
-}
-
-.btn-tab:hover {
-    background: rgba(16, 38, 27, 0.08);
-    color: var(--green);
 }
 
 /* Selected tab matches the brand orange so users can see which view they're on */
 .btn-tab.active {
-    background: var(--orange);
-    border-color: var(--orange);
-    color: #fff;
+    --bs-btn-color: #fff;
+    --bs-btn-bg: var(--orange);
+    --bs-btn-border-color: var(--orange);
+    --bs-btn-hover-color: #fff;
+    --bs-btn-hover-bg: var(--orange);
+    --bs-btn-hover-border-color: var(--orange);
 }
 
 .btn-garage {
-    background: var(--green);
-    border-color: var(--green);
-    color: #fff;
+    --bs-btn-color: #fff;
+    --bs-btn-bg: var(--green);
+    --bs-btn-border-color: var(--green);
+    --bs-btn-hover-color: #fff;
+    --bs-btn-hover-bg: var(--green-light);
+    --bs-btn-hover-border-color: var(--green-light);
+    --bs-btn-active-color: #fff;
+    --bs-btn-active-bg: var(--green-light);
+    --bs-btn-active-border-color: var(--green-light);
     font-weight: 600;
-}
-
-.btn-garage:hover {
-    background: var(--green-light);
-    border-color: var(--green-light);
-    color: #fff;
 }
 
 #newForm:not(:empty),
