@@ -9,14 +9,13 @@ const init = () => {
     let newCar = document.getElementById("addCar");
     newCar.addEventListener("click", addCar);
 
-    document.getElementById("viewLogs").addEventListener("click", viewLogs);
 
     garage.print()
 
-    // Deep links from the homepage: app.html#garage and app.html#add-car open those views
+    // Deep links from the homepage: app.html#garage opens the garage; anything else opens the Add Car form
     if (window.location.hash === "#garage") {
         viewGarage();
-    } else if (window.location.hash === "#add-car") {
+    } else {
         addCar();
     }
 

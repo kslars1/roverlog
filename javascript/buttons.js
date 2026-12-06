@@ -1,4 +1,16 @@
+// Highlights the top-bar button for the view currently shown
+let setActiveTab = (id) => {
+    ["addCar", "viewGarage"].forEach((tabId) => {
+        let tab = document.getElementById(tabId);
+        if (!tab) return;
+        let isActive = tabId === id;
+        tab.classList.toggle("active", isActive);
+        tab.setAttribute("aria-pressed", String(isActive));
+    });
+}
+
 let viewGarage = () => {
+    setActiveTab("viewGarage");
     let container = document.getElementById("newForm");
     let title = document.createElement("h1");
     title.textContent = "My Garage";
@@ -34,7 +46,17 @@ let viewGarage = () => {
         logBtn.textContent = "Log Job";
         logBtn.addEventListener("click", () => logJob(car));
 
-        card.append(name, details, logBtn);
+        let recordsBtn = document.createElement("button");
+        recordsBtn.type = "button";
+        recordsBtn.className = "btn btn-garage mt-3";
+        recordsBtn.textContent = "View Records";
+        recordsBtn.addEventListener("click", () => viewRecords(car));
+
+        let actions = document.createElement("div");
+        actions.className = "d-flex flex-wrap gap-2";
+        actions.append(logBtn, recordsBtn);
+
+        card.append(name, details, actions);
         col.append(card);
         list.append(col);
     });
@@ -43,6 +65,7 @@ let viewGarage = () => {
 }
 
 let addCar = () => {
+    setActiveTab("addCar");
     let container = document.getElementById("newForm");
     container.innerHTML = `
         <h1>New Rover</h1>
@@ -155,24 +178,17 @@ let logJob = (car) => {
     container.replaceChildren(title, form, message);
 }
 
-let viewLogs = () => {
+let viewRecords = (car) => {
     let container = document.getElementById("newForm");
     let title = document.createElement("h1");
-    title.textContent = "Job Logs";
+    title.textContent = `Records: ${car}`;
     let nodes = [title];
 
-    garage.cars.forEach((car) => {
-        let heading = document.createElement("h2");
-        heading.className = "h5 mt-4";
-        heading.textContent = String(car);
-        nodes.push(heading);
-
-        if (car.jobs.length === 0) {
-            let none = document.createElement("p");
-            none.textContent = "No jobs logged yet.";
-            nodes.push(none);
-            return;
-        }
+    if (car.jobs.length === 0) {
+        let none = document.createElement("p");
+        none.textContent = "No jobs logged yet.";
+        nodes.push(none);
+    } else {
         let ul = document.createElement("ul");
         car.jobs.forEach((job) => {
             let li = document.createElement("li");
@@ -180,7 +196,32 @@ let viewLogs = () => {
             ul.append(li);
         });
         nodes.push(ul);
-    });
+    }
+
+    let actions = document.createElement("div");
+    actions.className = "d-flex flex-wrap gap-2 mt-3";
+
+    let logBtn = document.createElement("button");
+    logBtn.type = "button";
+    logBtn.className = "btn btn-rover";
+    logBtn.textContent = "Log Job";
+    logBtn.addEventListener("click", () => logJob(car));
+
+    let backBtn = document.createElement("button");
+    backBtn.type = "button";
+    backBtn.className = "btn btn-outline-secondary";
+    backBtn.textContent = "Back to Garage";
+    backBtn.addEventListener("click", viewGarage);
+
+    let exportBtn = document.createElement("button");
+    exportBtn.type = "button";
+    exportBtn.className = "btn btn-garage";
+    exportBtn.textContent = "Export";
+    // Placeholder until PDF/CSV export is built
+    exportBtn.addEventListener("click", () => alert("This feature is still being built."));
+
+    actions.append(logBtn, exportBtn, backBtn);
+    nodes.push(actions);
 
     container.replaceChildren(...nodes);
 }

@@ -168,6 +168,25 @@ footer {
     border-radius: 999px;
 }
 
+.btn-tab {
+    background: transparent;
+    border: 2px solid var(--green);
+    color: var(--green);
+    font-weight: 600;
+}
+
+.btn-tab:hover {
+    background: rgba(16, 38, 27, 0.08);
+    color: var(--green);
+}
+
+/* Selected tab matches the brand orange so users can see which view they're on */
+.btn-tab.active {
+    background: var(--orange);
+    border-color: var(--orange);
+    color: #fff;
+}
+
 .btn-garage {
     background: var(--green);
     border-color: var(--green);
@@ -181,7 +200,8 @@ footer {
     color: #fff;
 }
 
-#newForm:not(:empty) {
+#newForm:not(:empty),
+.signup-card {
     background: #fff;
     border: 1px solid #ddd5c3;
     border-radius: 0.5rem;

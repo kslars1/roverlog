@@ -29,7 +29,7 @@
     <script src="javascript/buttons.js" defer></script>
     <script src="javascript/car.js" defer></script>   <!-- Car must load before garage.js -->
     <script src="javascript/garage.js" defer></script>
-    <script src ="main.js" defer></script>   <!-- Link to the JavaScript file -->
+    <script src="javascript/main.js" defer></script>   <!-- Link to the JavaScript file -->
     <title>RoverLog | My Garage</title>
 </head>
 
@@ -55,9 +55,8 @@
 <main class="section-pad">
     <div class="container">
         <div id="roverlog" class="d-flex flex-wrap gap-2 mb-4">
-            <button id="viewGarage" class="btn btn-garage">View Garage</button>
-            <button id="addCar" class="btn btn-rover">Add Car</button>
-            <button id="viewLogs" class="btn btn-rover">View Logs</button>
+            <button id="addCar" class="btn btn-tab active" aria-pressed="true">Add Car</button>
+            <button id="viewGarage" class="btn btn-tab" aria-pressed="false">View Garage</button>
         </div>
 
         <!-- Single column: one full-width column at every screen size -->
