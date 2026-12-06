@@ -13,9 +13,11 @@ const init = () => {
 
     garage.print()
 
-    // Deep link from the homepage: app.html#garage opens the garage view
+    // Deep links from the homepage: app.html#garage and app.html#add-car open those views
     if (window.location.hash === "#garage") {
         viewGarage();
+    } else if (window.location.hash === "#add-car") {
+        addCar();
     }
 
 }
