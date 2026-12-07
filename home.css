@@ -149,6 +149,22 @@ h1, h2, h3 {
 footer {
     background: #0a1a12;
     color: #cfd8d2;
+    width: 100%;
+}
+
+/* Keeps the footer at the bottom of the window on short pages */
+body {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+}
+
+body > main {
+    flex: 1 0 auto;
+}
+
+body > footer {
+    margin-top: auto;
 }
 
 .construction-banner {
@@ -200,6 +216,13 @@ footer {
     --bs-btn-hover-color: #fff;
     --bs-btn-hover-bg: var(--orange);
     --bs-btn-hover-border-color: var(--orange);
+}
+
+.rl-modal {
+    background: var(--green);
+    color: #fff;
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-radius: 0.75rem;
 }
 
 .btn-garage {
