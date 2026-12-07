@@ -1,8 +1,8 @@
 // "Notify me at launch" popup: appears after a visitor clicks any button on the page.
-// Emails are delivered to NOTIFY_EMAIL through FormSubmit (formsubmit.co), because a static
-// site has no server of its own to send mail.
-const NOTIFY_EMAIL = "roverlog@gmail.com";
-const NOTIFY_ENDPOINT = `https://formsubmit.co/ajax/${NOTIFY_EMAIL}`;
+// Emails are delivered to myroverlog@gmail.com through Web3Forms, because a static site has
+// no server of its own to send mail. The access key is public by design and is tied to that inbox.
+const WEB3FORMS_KEY = "0386f8ad-35fa-4926-bcf7-b008ab97d701";
+const NOTIFY_ENDPOINT = "https://api.web3forms.com/submit";
 
 const POPUP_SUBSCRIBED = "rlSubscribed";   // localStorage: never show again
 const POPUP_DISMISSED = "rlPopupDismissed"; // sessionStorage: not again this visit
@@ -23,7 +23,7 @@ const popupHTML = `
                     <label for="popupEmail" class="form-label">Email</label>
                     <input type="email" id="popupEmail" name="email" class="form-control" autocomplete="email" placeholder="you@example.com" required>
                     <div class="invalid-feedback">Please enter a valid email address.</div>
-                    <input type="text" name="_honey" class="d-none" tabindex="-1" autocomplete="off" aria-hidden="true">
+                    <input type="checkbox" name="botcheck" class="d-none" tabindex="-1" autocomplete="off" aria-hidden="true">
                     <button type="submit" class="btn btn-rover w-100 mt-3">Notify Me</button>
                 </form>
                 <div id="popupMessage" class="mt-3" role="status"></div>
@@ -47,7 +47,7 @@ const submitPopupEmail = async (event) => {
         form.classList.add("was-validated");
         return;
     }
-    if (form.elements["_honey"].value) return; // bots fill the hidden field
+    if (form.elements["botcheck"].checked) return; // bots fill the hidden field
 
     let submit = form.querySelector("button[type=submit]");
     submit.disabled = true;
@@ -57,12 +57,14 @@ const submitPopupEmail = async (event) => {
             method: "POST",
             headers: { "Content-Type": "application/json", "Accept": "application/json" },
             body: JSON.stringify({
-                email: form.elements["email"].value.trim(),
-                _subject: "RoverLog launch signup",
-                _captcha: "false"
+                access_key: WEB3FORMS_KEY,
+                subject: "RoverLog launch signup",
+                from_name: "RoverLog website",
+                email: form.elements["email"].value.trim()
             })
         });
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        let result = await response.json();
+        if (!response.ok || !result.success) throw new Error(result.message || `HTTP ${response.status}`);
 
         localStorage.setItem(POPUP_SUBSCRIBED, "1");
         form.classList.add("d-none");
