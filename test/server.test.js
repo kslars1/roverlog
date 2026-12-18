@@ -201,41 +201,116 @@ test("garage API explains HTML, invalid JSON, and unreachable servers without hi
     await assert.rejects(request(), /Cannot reach the RoverLog server\. Run npm start/);
 });
 
-test("local static previews open the running garage while the app and public site stay put", () => {
+test("static previews use browser storage while the database-backed app uses the API", () => {
     const garageSource = fs.readFileSync(path.join(__dirname, "..", "javascript", "garage.js"), "utf8");
     const context = vm.createContext({ URL });
     vm.runInContext(garageSource, context);
-    const redirect = (url) => {
+    const usesStorage = (url) => {
         context.location = new URL(url);
-        return vm.runInContext("getStaticPreviewRedirect(location)", context);
+        return vm.runInContext("usesBrowserStorage(location)", context);
     };
 
-    assert.equal(redirect("http://127.0.0.1:5500/html/app.html#garage"), "http://127.0.0.1:3000/html/app.html#garage");
-    assert.equal(redirect("http://localhost:8080/html/app.html?from=preview"), "http://127.0.0.1:3000/html/app.html?from=preview");
-    assert.equal(redirect("http://[::1]:5173/html/app.html"), "http://127.0.0.1:3000/html/app.html");
-    assert.equal(redirect("file:///project/html/app.html#garage"), "http://127.0.0.1:3000/html/app.html#garage");
-    assert.equal(redirect("http://127.0.0.1:3000/html/app.html"), null);
-    assert.equal(redirect("http://localhost:3001/html/app.html"), null);
-    assert.equal(redirect("https://roverlog.app/html/app.html"), null);
-    assert.equal(redirect("https://example.com:5500/html/app.html"), null);
+    assert.equal(usesStorage("http://127.0.0.1:5500/html/app.html#garage"), true);
+    assert.equal(usesStorage("http://localhost:8080/html/app.html?from=preview"), true);
+    assert.equal(usesStorage("http://[::1]:5173/html/app.html"), true);
+    assert.equal(usesStorage("file:///project/html/app.html#garage"), true);
+    assert.equal(usesStorage("http://127.0.0.1:3000/html/app.html"), false);
+    assert.equal(usesStorage("http://localhost:3001/html/app.html"), false);
+    assert.equal(usesStorage("https://roverlog.app/html/app.html"), true);
+    assert.equal(usesStorage("https://example.com:5500/html/app.html"), true);
 
-    const location = new URL("http://127.0.0.1:5500/html/app.html#garage");
-    let destination;
-    location.replace = (url) => { destination = url; };
-    context.window = { location };
+    const note = { hidden: true };
+    context.window = { location: new URL("https://roverlog.app/html/app.html") };
+    context.document = { getElementById: (id) => id === "demoGarageNote" ? note : { addEventListener() {} } };
+    context.header = () => {};
+    context.viewGarage = () => {};
+    let addCarCalled = false;
+    context.addCar = () => { addCarCalled = true; };
     const mainSource = fs.readFileSync(path.join(__dirname, "..", "javascript", "main.js"), "utf8");
     vm.runInContext(mainSource, context);
     vm.runInContext("window.onload()", context);
-    assert.equal(destination, "http://127.0.0.1:3000/html/app.html#garage");
-
-    const hint = { hidden: true };
-    context.window.location = new URL("https://roverlog.app/html/app.html");
-    context.document = { getElementById: (id) => id === "localAppHint" ? hint : { addEventListener() {} } };
-    context.header = () => {};
-    context.viewGarage = () => {};
-    context.addCar = () => {};
+    assert.equal(note.hidden, false);
+    assert.equal(addCarCalled, true);
+    context.window.location = new URL("http://127.0.0.1:3000/html/app.html");
     vm.runInContext("window.onload()", context);
-    assert.equal(hint.hidden, false);
+    assert.equal(note.hidden, true);
+});
+
+test("public garage works and persists cars and jobs per browser without calling the API", async () => {
+    let requests = 0;
+    const elements = new Map();
+    const storage = new Map();
+    const localStorage = {
+        getItem: (key) => storage.get(key) ?? null,
+        setItem: (key, value) => storage.set(key, value)
+    };
+    const getElement = (id) => {
+        if (!elements.has(id)) {
+            elements.set(id, {
+                children: [],
+                classList: { toggle() {} },
+                setAttribute() {},
+                addEventListener() {},
+                append(...children) { this.children.push(...children); },
+                replaceChildren(...children) { this.children = children; }
+            });
+        }
+        return elements.get(id);
+    };
+    const createContext = (browserStorage = localStorage) => {
+        const context = vm.createContext({
+            URL,
+            window: { location: new URL("https://roverlog.app/html/app.html"), localStorage: browserStorage },
+            fetch: () => { requests++; throw new Error("Should not call the public API"); },
+            document: {
+                getElementById: getElement,
+                createElement: () => ({
+                    children: [],
+                    setAttribute(name, value) { this[name] = value; },
+                    addEventListener() {},
+                    append(...children) { this.children.push(...children); },
+                    replaceChildren(...children) { this.children = children; }
+                })
+            }
+        });
+        for (const filename of ["car.js", "garage.js", "buttons.js"]) {
+            const source = fs.readFileSync(path.join(__dirname, "..", "javascript", filename), "utf8");
+            vm.runInContext(source, context);
+        }
+        return context;
+    };
+    const context = createContext();
+    const container = getElement("newForm");
+
+    vm.runInContext("addCar()", context);
+    assert.match(container.innerHTML, /<form id="addCarForm"/);
+    await vm.runInContext("viewGarage()", context);
+    assert.equal(container.children[0].textContent, "My Garage");
+    assert.equal(container.children[1].children.length, 3);
+
+    await vm.runInContext(`(async () => {
+        const car = await garage.addCar(new Car("Land Rover", "Defender", 2020, 1234));
+        await car.addJob({ date: "2026-12-18", mileage: 1234, notes: "Oil change", tools: "", parts: "", timeMinutes: null, totalCost: null });
+        await car.addJob({ date: "2026-12-17", mileage: 1200, notes: "Tires", tools: "", parts: "", timeMinutes: null, totalCost: null });
+    })()`, context);
+    const refreshed = createContext();
+    await vm.runInContext(`(async () => {
+        await garage.load();
+        const car = garage.cars.find((entry) => entry.model === "Defender");
+        const jobs = await car.loadJobs();
+        if (garage.cars.length !== 4 || car.id !== 4 || car.jobCount !== 2 ||
+            jobs.map((job) => job.notes).join(",") !== "Oil change,Tires") {
+            throw new Error("Browser garage did not survive a refresh");
+        }
+    })()`, refreshed);
+    const separateBrowser = createContext({ getItem: () => null, setItem() {} });
+    await vm.runInContext("garage.load()", separateBrowser);
+    assert.equal(vm.runInContext("garage.cars.length", separateBrowser), 3);
+    assert.equal(requests, 0);
+
+    const html = fs.readFileSync(path.join(__dirname, "..", "html", "app.html"), "utf8");
+    assert.match(html, /Demo garage: your cars and jobs are saved only in this browser/);
+    assert.doesNotMatch(html, /localAppHint|npm start|127\.0\.0\.1/);
 });
 
 test("job success links to records for the same vehicle without showing a link on failure", async () => {
@@ -284,8 +359,10 @@ test("job success links to records for the same vehicle without showing a link o
             }
         }
     });
-    const source = fs.readFileSync(path.join(__dirname, "..", "javascript", "buttons.js"), "utf8");
-    vm.runInContext(source, context);
+    for (const filename of ["garage.js", "buttons.js"]) {
+        const source = fs.readFileSync(path.join(__dirname, "..", "javascript", filename), "utf8");
+        vm.runInContext(source, context);
+    }
 
     let fail = true;
     let loads = 0;

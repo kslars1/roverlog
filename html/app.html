@@ -27,9 +27,9 @@
     <!-- Link to the javascript files -->
     <script src="../javascript/header.js" defer></script>   <!-- Link to the header -->
     <script src="../javascript/popup.js" defer></script>
-    <script src="../javascript/buttons.js" defer></script>
     <script src="../javascript/car.js" defer></script>   <!-- Car must load before garage.js -->
     <script src="../javascript/garage.js" defer></script>
+    <script src="../javascript/buttons.js" defer></script>
     <script src="../javascript/main.js" defer></script>   <!-- Link to the JavaScript file -->
     <title>RoverLog | My Garage</title>
 </head>
@@ -55,15 +55,11 @@
 
 <main class="section-pad">
     <div class="container">
-        <div id="localAppHint" class="alert alert-warning" role="status" hidden>
-            The public site is a static preview and cannot save or load garage data.
-            To use the garage locally, run <code>npm start</code> and
-            <a href="http://127.0.0.1:3000/html/app.html">open the local app</a>.
-        </div>
         <div id="roverlog" class="d-flex flex-wrap gap-2 mb-4">
             <button id="addCar" class="btn btn-tab active" aria-pressed="true">Add Car</button>
             <button id="viewGarage" class="btn btn-tab" aria-pressed="false">View Garage</button>
         </div>
+        <p id="demoGarageNote" class="small mb-3" hidden>Demo garage: your cars and jobs are saved only in this browser.</p>
 
         <!-- Single column: one full-width column at every screen size -->
         <div class="row">

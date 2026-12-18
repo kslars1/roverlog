@@ -1,17 +1,87 @@
-const getStaticPreviewRedirect = (location) => {
+const usesBrowserStorage = (location = typeof window === "undefined" ? null : window.location) => {
+    if (!location) return false;
     const previewPorts = ["5500", "5501", "8000", "8080", "8081", "5173", "4173", "4200"];
     const localHosts = ["localhost", "127.0.0.1", "[::1]"];
-    const isPreview = (location.protocol === "http:" || location.protocol === "https:") &&
-        localHosts.includes(location.hostname) && previewPorts.includes(location.port);
-    if (!isPreview && location.protocol !== "file:") return null;
+    if (location.protocol === "file:") return true;
+    if (!location.hostname) return false;
+    if (!localHosts.includes(location.hostname)) return true;
+    return previewPorts.includes(location.port);
+}
 
-    const target = new URL("http://127.0.0.1:3000/html/app.html");
-    target.search = location.search;
-    target.hash = location.hash;
-    return target.href;
+const browserGarageKey = "roverlog.garage.v1";
+
+const readBrowserGarage = () => {
+    let saved;
+    try {
+        saved = window.localStorage.getItem(browserGarageKey);
+    } catch (error) {
+        throw new Error("This browser could not read your demo garage. Check that browser storage is enabled.", { cause: error });
+    }
+    if (saved === null) {
+        return [
+            { id: 1, make: "Land Rover", model: "LR4", year: 2012, odometer: 0, jobs: [] },
+            { id: 2, make: "Land Rover", model: "LR3", year: 2008, odometer: 0, jobs: [] },
+            { id: 3, make: "Range Rover", model: "Sport", year: 2010, odometer: 0, jobs: [] }
+        ];
+    }
+    try {
+        const vehicles = JSON.parse(saved);
+        if (!Array.isArray(vehicles) || vehicles.some((vehicle) =>
+            !Number.isInteger(vehicle.id) || !Array.isArray(vehicle.jobs))) {
+            throw new Error("Invalid garage data");
+        }
+        return vehicles;
+    } catch (error) {
+        throw new Error("This browser could not read your saved demo garage. Clear this site's browser storage to start again.", { cause: error });
+    }
+}
+
+const saveBrowserGarage = (vehicles) => {
+    try {
+        window.localStorage.setItem(browserGarageKey, JSON.stringify(vehicles));
+    } catch (error) {
+        throw new Error("This browser could not save your demo garage. Check that browser storage is enabled and has space.", { cause: error });
+    }
+}
+
+const browserApi = (url, options) => {
+    const match = url.match(/^\/api\/vehicles(?:\/(\d+)\/jobs)?$/);
+    if (!match) throw new Error("Garage page not found.");
+
+    const vehicles = readBrowserGarage();
+    const method = options.method || "GET";
+    if (!match[1]) {
+        if (method === "GET") {
+            return vehicles.map(({ jobs, ...vehicle }) => ({ ...vehicle, jobCount: jobs.length }));
+        }
+        if (method === "POST") {
+            const details = JSON.parse(options.body);
+            const id = Math.max(0, ...vehicles.map((vehicle) => vehicle.id)) + 1;
+            vehicles.push({ ...details, id, jobs: [] });
+            saveBrowserGarage(vehicles);
+            return { ...details, id, jobCount: 0 };
+        }
+    } else {
+        const vehicle = vehicles.find((entry) => entry.id === Number(match[1]));
+        if (!vehicle) throw new Error("Vehicle not found.");
+        if (method === "GET") {
+            return [...vehicle.jobs].sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
+        }
+        if (method === "POST") {
+            const details = JSON.parse(options.body);
+            const id = Math.max(0, ...vehicle.jobs.map((job) => job.id)) + 1;
+            const job = { ...details, id };
+            vehicle.jobs.push(job);
+            saveBrowserGarage(vehicles);
+            return job;
+        }
+    }
+    throw new Error("Garage action not found.");
 }
 
 const api = async (url, options = {}) => {
+    if (usesBrowserStorage()) return browserApi(url, options);
+
     let response;
     try {
         response = await fetch(url, {
