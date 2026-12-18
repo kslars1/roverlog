@@ -155,6 +155,44 @@ test("garage client saves and reloads vehicles and jobs through the API", async 
     });
 });
 
+test("garage API explains HTML, invalid JSON, and unreachable servers without hiding API errors", async () => {
+    let response;
+    let failure;
+    const context = vm.createContext({
+        fetch: async () => {
+            if (failure) throw failure;
+            return response;
+        }
+    });
+    const source = fs.readFileSync(path.join(__dirname, "..", "javascript", "garage.js"), "utf8");
+    vm.runInContext(source, context);
+
+    const request = () => vm.runInContext('api("/api/vehicles")', context);
+    response = new Response("<!DOCTYPE html><title>Static preview</title>", {
+        headers: { "Content-Type": "text/html; charset=utf-8" }
+    });
+    await assert.rejects(request(), {
+        message: "Expected JSON from /api/vehicles, but received text/html (HTTP 200). Run npm start and open http://127.0.0.1:3000 instead of Live Server or a static preview."
+    });
+
+    response = new Response("<!DOCTYPE html>", { status: 404, headers: { "Content-Type": "text/html" } });
+    await assert.rejects(request(), /text\/html \(HTTP 404\)/);
+
+    response = new Response("not JSON", { headers: { "Content-Type": "application/json" } });
+    await assert.rejects(request(), /returned invalid JSON from \/api\/vehicles \(HTTP 200\)/);
+
+    response = new Response(JSON.stringify({ error: "Database unavailable" }), {
+        status: 500, headers: { "Content-Type": "application/json; charset=utf-8" }
+    });
+    await assert.rejects(request(), { message: "Database unavailable" });
+
+    response = new Response("[]", { headers: { "Content-Type": "application/vnd.roverlog+json" } });
+    assert.equal(Array.isArray(await request()), true);
+
+    failure = new TypeError("Failed to fetch");
+    await assert.rejects(request(), /Cannot reach the RoverLog server\. Run npm start/);
+});
+
 test("job success links to records for the same vehicle without showing a link on failure", async () => {
     class Element {
         constructor(tagName) {

@@ -1,10 +1,32 @@
 const api = async (url, options = {}) => {
-    const response = await fetch(url, {
-        ...options,
-        headers: { "Content-Type": "application/json", ...options.headers }
-    });
-    const result = await response.json();
-    if (!response.ok) throw new Error(result.error || `Request failed (${response.status}).`);
+    let response;
+    try {
+        response = await fetch(url, {
+            ...options,
+            headers: { "Content-Type": "application/json", ...options.headers }
+        });
+    } catch (error) {
+        if (error.name === "TypeError") {
+            throw new Error("Cannot reach the RoverLog server. Run npm start, then open http://127.0.0.1:3000 instead of a static preview.");
+        }
+        throw error;
+    }
+
+    const contentType = (response.headers?.get("content-type") || "").split(";")[0].trim().toLowerCase();
+    if (contentType && contentType !== "application/json" && !contentType.endsWith("+json")) {
+        throw new Error(`Expected JSON from ${url}, but received ${contentType} (HTTP ${response.status}). Run npm start and open http://127.0.0.1:3000 instead of Live Server or a static preview.`);
+    }
+
+    let result;
+    try {
+        result = await response.json();
+    } catch (error) {
+        if (error.name === "SyntaxError") {
+            throw new Error(`The RoverLog server returned invalid JSON from ${url} (HTTP ${response.status}). Check the server terminal and make sure you opened http://127.0.0.1:3000 instead of a static preview.`);
+        }
+        throw error;
+    }
+    if (!response.ok) throw new Error(result?.error || `Request failed (${response.status}).`);
     return result;
 }
 
