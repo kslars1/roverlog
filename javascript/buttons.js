@@ -9,11 +9,25 @@ let setActiveTab = (id) => {
     });
 }
 
-let viewGarage = () => {
+let viewVersion = 0;
+
+let viewGarage = async () => {
+    const version = ++viewVersion;
     setActiveTab("viewGarage");
     let container = document.getElementById("newForm");
     let title = document.createElement("h1");
     title.textContent = "My Garage";
+    let status = document.createElement("p");
+    status.setAttribute("role", "status");
+    status.textContent = "Loading garage...";
+    container.replaceChildren(title, status);
+    try {
+        await garage.load();
+    } catch (error) {
+        if (version === viewVersion) status.textContent = `Could not load garage: ${error.message}`;
+        return;
+    }
+    if (version !== viewVersion) return;
 
     let list = document.createElement("div");
     list.className = "row g-3 mt-1";
@@ -38,7 +52,7 @@ let viewGarage = () => {
 
         let details = document.createElement("p");
         details.className = "mb-0";
-        details.textContent = `${car.odometer.toLocaleString()} miles · ${car.jobs.length} jobs logged`;
+        details.textContent = `${car.odometer.toLocaleString()} miles · ${car.jobCount} jobs logged`;
 
         let logBtn = document.createElement("button");
         logBtn.type = "button";
@@ -65,6 +79,7 @@ let viewGarage = () => {
 }
 
 let addCar = () => {
+    ++viewVersion;
     setActiveTab("addCar");
     let container = document.getElementById("newForm");
     container.innerHTML = `
@@ -72,11 +87,11 @@ let addCar = () => {
         <form id="addCarForm" class="d-flex flex-column gap-3" novalidate>
             <div>
                 <label for="make" class="form-label">Make</label>
-                <input type="text" id="make" name="make" class="form-control" required placeholder="e.g., Land Rover">
+                <input type="text" id="make" name="make" class="form-control" required maxlength="100" placeholder="e.g., Land Rover">
             </div>
             <div>
                 <label for="model" class="form-label">Model</label>
-                <input type="text" id="model" name="model" class="form-control" required placeholder="e.g., LR4">
+                <input type="text" id="model" name="model" class="form-control" required maxlength="100" placeholder="e.g., LR4">
             </div>
             <div>
                 <label for="year" class="form-label">Year</label>
@@ -84,7 +99,7 @@ let addCar = () => {
             </div>
             <div>
                 <label for="odometer" class="form-label">Odometer (miles)</label>
-                <input type="number" id="odometer" name="odometer" class="form-control" min="0" value="0">
+                <input type="number" id="odometer" name="odometer" class="form-control" min="0" max="4294967295" value="0">
             </div>
             <div><button type="submit" class="btn btn-primary">Add to Garage</button></div>
         </form>
@@ -93,7 +108,7 @@ let addCar = () => {
     document.getElementById("addCarForm").addEventListener("submit", submitCar);
 }
 
-let submitCar = (event) => {
+let submitCar = async (event) => {
     event.preventDefault();
     let form = event.target;
 
@@ -109,15 +124,24 @@ let submitCar = (event) => {
         parseInt(data.get("year"), 10),
         parseInt(data.get("odometer"), 10) || 0
     );
-    garage.addCar(car);
-    garage.print();
+    const message = document.getElementById("formMessage");
+    const submit = form.querySelector("button[type=submit]");
+    submit.disabled = true;
+    try {
+        await garage.addCar(car);
+    } catch (error) {
+        message.textContent = `Could not save vehicle: ${error.message}`;
+        message.className = "mt-3 alert alert-danger";
+        submit.disabled = false;
+        return;
+    }
+    submit.disabled = false;
 
     form.reset();
     form.classList.remove("was-validated");
 
     // textContent keeps user input from being interpreted as HTML
-    let message = document.getElementById("formMessage");
-    message.textContent = `Added ${car} to your garage (${garage.size} total). `;
+    message.textContent = `Added ${car} to your garage. `;
     message.className = "mt-3 alert alert-success";
 
     let link = document.createElement("a");
@@ -131,6 +155,7 @@ let submitCar = (event) => {
 }
 
 let logJob = (car) => {
+    ++viewVersion;
     let container = document.getElementById("newForm");
     let title = document.createElement("h1");
     title.textContent = `Log Job: ${car}`;
@@ -140,16 +165,32 @@ let logJob = (car) => {
     form.noValidate = true;
     form.innerHTML = `
         <div>
-            <label for="jobName" class="form-label">Job</label>
-            <input type="text" id="jobName" name="job" class="form-control" required placeholder="e.g., Oil Change or Tire Rotation">
-        </div>
-        <div>
             <label for="jobDate" class="form-label">Date</label>
-            <input type="date" id="jobDate" name="date" class="form-control" required>
+            <input type="date" id="jobDate" name="date" class="form-control" required min="1000-01-01" max="9999-12-31">
         </div>
         <div>
-            <label for="jobDescription" class="form-label">Description</label>
-            <textarea id="jobDescription" name="description" class="form-control" rows="3"></textarea>
+            <label for="jobMileage" class="form-label">Mileage</label>
+            <input type="number" id="jobMileage" name="mileage" class="form-control" required min="0" max="4294967295">
+        </div>
+        <div>
+            <label for="jobNotes" class="form-label">Job notes</label>
+            <textarea id="jobNotes" name="notes" class="form-control" rows="3" required maxlength="10000" placeholder="e.g., Oil change or tire rotation"></textarea>
+        </div>
+        <div>
+            <label for="jobTools" class="form-label">Tools used (optional)</label>
+            <textarea id="jobTools" name="tools" class="form-control" rows="2" maxlength="10000"></textarea>
+        </div>
+        <div>
+            <label for="jobParts" class="form-label">Parts used (optional)</label>
+            <textarea id="jobParts" name="parts" class="form-control" rows="2" maxlength="10000"></textarea>
+        </div>
+        <div>
+            <label for="jobTime" class="form-label">Time in minutes (optional)</label>
+            <input type="number" id="jobTime" name="timeMinutes" class="form-control" min="0" max="4294967295" step="1">
+        </div>
+        <div>
+            <label for="jobCost" class="form-label">Total cost in dollars (optional)</label>
+            <input type="number" id="jobCost" name="totalCost" class="form-control" min="0" max="9999999999.99" step="0.01">
         </div>
         <div class="d-flex flex-wrap gap-2">
             <button type="submit" class="btn btn-rover">Save Job</button>
@@ -160,39 +201,86 @@ let logJob = (car) => {
     message.className = "mt-3";
     message.setAttribute("role", "status");
 
-    form.addEventListener("submit", (event) => {
+    form.addEventListener("submit", async (event) => {
         event.preventDefault();
         if (!form.checkValidity()) {
             form.classList.add("was-validated");
             return;
         }
         let data = new FormData(form);
-        car.addJob(data.get("job").trim(), data.get("date"), data.get("description").trim());
+        const submit = form.querySelector("button[type=submit]");
+        submit.disabled = true;
+        try {
+            await car.addJob({
+                date: data.get("date"),
+                mileage: Number(data.get("mileage")),
+                notes: data.get("notes").trim(),
+                tools: data.get("tools").trim(),
+                parts: data.get("parts").trim(),
+                timeMinutes: data.get("timeMinutes") === "" ? null : Number(data.get("timeMinutes")),
+                totalCost: data.get("totalCost") === "" ? null : data.get("totalCost")
+            });
+        } catch (error) {
+            message.textContent = `Could not save job: ${error.message}`;
+            message.className = "mt-3 alert alert-danger";
+            submit.disabled = false;
+            return;
+        }
+        submit.disabled = false;
         form.reset();
         form.classList.remove("was-validated");
-        message.textContent = `Job logged for ${car} (${car.jobs.length} total).`;
+        message.textContent = `Job logged for ${car} (${car.jobCount} total). `;
         message.className = "mt-3 alert alert-success";
+
+        let link = document.createElement("a");
+        link.href = "#";
+        link.textContent = "View records";
+        link.addEventListener("click", (e) => {
+            e.preventDefault();
+            viewRecords(car);
+        });
+        message.append(link);
     });
     form.querySelector("#cancelJob").addEventListener("click", viewGarage);
 
     container.replaceChildren(title, form, message);
 }
 
-let viewRecords = (car) => {
+let viewRecords = async (car) => {
+    const version = ++viewVersion;
     let container = document.getElementById("newForm");
     let title = document.createElement("h1");
     title.textContent = `Records: ${car}`;
+    let status = document.createElement("p");
+    status.setAttribute("role", "status");
+    status.textContent = "Loading records...";
+    container.replaceChildren(title, status);
+    let jobs;
+    try {
+        jobs = await car.loadJobs();
+    } catch (error) {
+        if (version === viewVersion) status.textContent = `Could not load records: ${error.message}`;
+        return;
+    }
+    if (version !== viewVersion) return;
     let nodes = [title];
 
-    if (car.jobs.length === 0) {
+    if (jobs.length === 0) {
         let none = document.createElement("p");
         none.textContent = "No jobs logged yet.";
         nodes.push(none);
     } else {
         let ul = document.createElement("ul");
-        car.jobs.forEach((job) => {
+        jobs.forEach((job) => {
             let li = document.createElement("li");
-            li.textContent = `${job.date}: ${job.name}${job.description ? " - " + job.description : ""}`;
+            let details = [
+                `${job.date}: ${job.notes} (${job.mileage.toLocaleString()} miles)`,
+                job.tools ? `Tools: ${job.tools}` : "",
+                job.parts ? `Parts: ${job.parts}` : "",
+                job.timeMinutes !== null ? `Time: ${job.timeMinutes} minutes` : "",
+                job.totalCost !== null ? `Cost: $${job.totalCost}` : ""
+            ];
+            li.textContent = details.filter(Boolean).join(" - ");
             ul.append(li);
         });
         nodes.push(ul);

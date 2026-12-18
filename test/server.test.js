@@ -1,0 +1,249 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
+const { createApp, databaseConfig } = require("../server");
+
+test("database configuration selects a socket only when explicitly configured", () => {
+    const tcp = databaseConfig({ DB_USER: "test", DB_HOST: "example", DB_PORT: "3307" });
+    assert.equal(tcp.host, "example");
+    assert.equal(tcp.port, 3307);
+    assert.equal(tcp.socketPath, undefined);
+    const socket = databaseConfig({ DB_USER: "test", DB_SOCKET: "test-socket", DB_HOST: "example" });
+    assert.equal(socket.socketPath, "test-socket");
+    assert.equal(socket.host, undefined);
+});
+
+function fakeDatabase() {
+    const vehicles = [];
+    const jobs = [];
+    return {
+        async execute(sql, params = []) {
+            if (sql.includes("COUNT(j.id)")) {
+                return [vehicles.map((vehicle) => ({
+                    ...vehicle, jobCount: jobs.filter((job) => job.vehicleId === vehicle.id).length
+                }))];
+            }
+            if (sql.startsWith("INSERT INTO vehicles")) {
+                const [make, model, year, odometer] = params;
+                vehicles.push({ id: vehicles.length + 1, make, model, year, odometer });
+                return [{ insertId: vehicles.length }];
+            }
+            if (sql.startsWith("SELECT id FROM vehicles")) {
+                return [vehicles.filter((vehicle) => vehicle.id === params[0])];
+            }
+            if (sql.startsWith("INSERT INTO maintenance_jobs")) {
+                const [vehicleId, date, mileage, notes, tools, parts, timeMinutes, totalCost] = params;
+                jobs.push({ id: jobs.length + 1, vehicleId, date, mileage, notes, tools, parts, timeMinutes, totalCost });
+                return [{ insertId: jobs.length }];
+            }
+            if (sql.includes("FROM maintenance_jobs WHERE")) {
+                return [jobs.filter((job) => job.vehicleId === params[0]).map(({ vehicleId, ...job }) => job)];
+            }
+            throw new Error(`Unexpected SQL: ${sql}`);
+        }
+    };
+}
+
+async function withServer(db, run) {
+    const server = createApp(db).listen(0, "127.0.0.1");
+    await new Promise((resolve) => server.once("listening", resolve));
+    const base = `http://127.0.0.1:${server.address().port}`;
+    try {
+        await run(base);
+    } finally {
+        await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+    }
+}
+
+async function post(base, path, body) {
+    return fetch(base + path, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body)
+    });
+}
+
+test("vehicles and maintenance jobs can be saved and loaded by vehicle", async () => {
+    const db = fakeDatabase();
+    await withServer(db, async (base) => {
+        let response = await post(base, "/api/vehicles", {
+            make: " Land Rover ", model: "LR4", year: 2012, odometer: 119115
+        });
+        assert.equal(response.status, 201);
+        assert.equal((await response.json()).make, "Land Rover");
+        response = await post(base, "/api/vehicles", { make: "Land Rover", model: "LR3", year: 2008, odometer: 0 });
+        assert.equal(response.status, 201);
+        response = await post(base, "/api/vehicles/1/jobs", {
+            date: "2026-12-14", mileage: 119115, notes: "Oil change", tools: "Wrench",
+            parts: "Filter", timeMinutes: 45, totalCost: "118.50"
+        });
+        assert.equal(response.status, 201);
+        assert.deepEqual(await response.json(), {
+            id: 1, date: "2026-12-14", mileage: 119115, notes: "Oil change", tools: "Wrench",
+            parts: "Filter", timeMinutes: 45, totalCost: "118.50"
+        });
+        const vehicles = await (await fetch(base + "/api/vehicles")).json();
+        assert.deepEqual(vehicles.map((vehicle) => vehicle.jobCount), [1, 0]);
+        const jobs = await (await fetch(base + "/api/vehicles/1/jobs")).json();
+        assert.equal(jobs[0].date, "2026-12-14");
+        assert.equal(jobs[0].totalCost, "118.50");
+        assert.equal(jobs[0].tools, "Wrench");
+        assert.equal(jobs[0].parts, "Filter");
+        assert.equal(jobs[0].timeMinutes, 45);
+        assert.deepEqual(await (await fetch(base + "/api/vehicles/2/jobs")).json(), []);
+    });
+    await withServer(db, async (base) => {
+        assert.equal((await (await fetch(base + "/api/vehicles")).json()).length, 2);
+    });
+});
+
+test("invalid inputs and unknown vehicles are rejected", async () => {
+    await withServer(fakeDatabase(), async (base) => {
+        assert.equal((await post(base, "/api/vehicles", {
+            make: " ", model: "LR4", year: 2012, odometer: 0
+        })).status, 400);
+        assert.equal((await post(base, "/api/vehicles/1/jobs", {
+            date: "2026-02-30", mileage: 1, notes: "Oil change", tools: "", parts: "", timeMinutes: null, totalCost: null
+        })).status, 400);
+        assert.equal((await post(base, "/api/vehicles/1/jobs", {
+            date: "2026-12-14", mileage: -1, notes: "Oil change", tools: "", parts: "", timeMinutes: null, totalCost: null
+        })).status, 400);
+        assert.equal((await post(base, "/api/vehicles/1/jobs", {
+            date: "2026-12-14", mileage: 1, notes: "Oil change", tools: "", parts: "", timeMinutes: null, totalCost: "1.999"
+        })).status, 400);
+        assert.equal((await post(base, "/api/vehicles/1/jobs", {
+            date: "2026-12-14", mileage: 1, notes: "Oil change", tools: "", parts: "", timeMinutes: null, totalCost: null
+        })).status, 404);
+        assert.equal((await fetch(base + "/api/vehicles/1/jobs")).status, 404);
+    });
+});
+
+test("static access excludes database configuration and SQL schema", async () => {
+    await withServer(fakeDatabase(), async (base) => {
+        assert.equal((await fetch(base + "/")).status, 200);
+        assert.equal((await fetch(base + "/html/app.html")).status, 200);
+        assert.equal((await fetch(base + "/.env")).status, 404);
+        assert.equal((await fetch(base + "/schema.sql")).status, 404);
+    });
+});
+
+test("garage client saves and reloads vehicles and jobs through the API", async () => {
+    await withServer(fakeDatabase(), async (base) => {
+        const context = vm.createContext({
+            fetch: (url, options) => fetch(base + url, options)
+        });
+        for (const filename of ["car.js", "garage.js"]) {
+            const source = fs.readFileSync(path.join(__dirname, "..", "javascript", filename), "utf8");
+            vm.runInContext(source, context);
+        }
+        await vm.runInContext(`(async () => {
+            const car = await garage.addCar(new Car("Land Rover", "LR4", 2012, 119115));
+            await car.addJob({
+                date: "2026-12-14", mileage: 119115, notes: "Oil change",
+                tools: "", parts: "", timeMinutes: null, totalCost: null
+            });
+            await garage.load();
+            const loaded = garage.cars[0];
+            const jobs = await loaded.loadJobs();
+            if (loaded.id !== car.id || loaded.jobCount !== 1 ||
+                jobs.length !== 1 || jobs[0].mileage !== 119115 || jobs[0].timeMinutes !== null) {
+                throw new Error("Garage data did not survive reloading");
+            }
+        })()`, context);
+    });
+});
+
+test("job success links to records for the same vehicle without showing a link on failure", async () => {
+    class Element {
+        constructor(tagName) {
+            this.tagName = tagName;
+            this.children = [];
+            this.listeners = {};
+            this.classList = { add() {}, remove() {} };
+            this.attributes = {};
+        }
+        set textContent(value) {
+            this.text = value;
+            this.children = [];
+        }
+        get textContent() {
+            return (this.text ?? "") + this.children.map((child) => child.textContent).join("");
+        }
+        setAttribute(name, value) { this.attributes[name] = value; }
+        append(...children) { this.children.push(...children); }
+        replaceChildren(...children) { this.text = ""; this.children = children; }
+        addEventListener(name, listener) { this.listeners[name] = listener; }
+        emit(name, event = {}) { return this.listeners[name](event); }
+        checkValidity() { return true; }
+        reset() {}
+        querySelector(selector) {
+            if (!this.controls) {
+                this.controls = {
+                    "button[type=submit]": new Element("button"),
+                    "#cancelJob": new Element("button")
+                };
+            }
+            return this.controls[selector];
+        }
+    }
+
+    const container = new Element("div");
+    const context = vm.createContext({
+        document: {
+            getElementById: () => container,
+            createElement: (tagName) => new Element(tagName)
+        },
+        FormData: class {
+            get(name) {
+                return { date: "2026-12-14", mileage: "120000", notes: "Oil change" }[name] ?? "";
+            }
+        }
+    });
+    const source = fs.readFileSync(path.join(__dirname, "..", "javascript", "buttons.js"), "utf8");
+    vm.runInContext(source, context);
+
+    let fail = true;
+    let loads = 0;
+    const car = {
+        jobCount: 0,
+        toString: () => "2012 Land Rover LR4",
+        async addJob() {
+            if (fail) throw new Error("Unavailable");
+            this.jobCount++;
+        },
+        async loadJobs() {
+            loads++;
+            return [{ date: "2026-12-14", mileage: 120000, notes: "Oil change", timeMinutes: null, totalCost: null }];
+        }
+    };
+    context.car = car;
+    vm.runInContext("logJob(car)", context);
+    const form = container.children[1];
+    const message = container.children[2];
+    const event = () => ({ target: form, preventDefault() { this.prevented = true; } });
+
+    await form.emit("submit", event());
+    assert.equal(message.textContent, "Could not save job: Unavailable");
+    assert.equal(message.children.length, 0);
+
+    fail = false;
+    await form.emit("submit", event());
+    assert.equal(message.textContent, "Job logged for 2012 Land Rover LR4 (1 total). View records");
+    assert.equal(message.className, "mt-3 alert alert-success");
+    assert.equal(message.children.length, 1);
+    assert.equal(message.children[0].tagName, "a");
+    assert.equal(message.children[0].href, "#");
+
+    await form.emit("submit", event());
+    assert.equal(message.textContent, "Job logged for 2012 Land Rover LR4 (2 total). View records");
+    assert.equal(message.children.length, 1);
+    const click = event();
+    message.children[0].emit("click", click);
+    assert.equal(click.prevented, true);
+    assert.equal(loads, 1);
+    await new Promise(setImmediate);
+    assert.equal(container.children[0].textContent, "Records: 2012 Land Rover LR4");
+    assert.equal(container.children[1].children[0].textContent, "2026-12-14: Oil change (120,000 miles)");
+});

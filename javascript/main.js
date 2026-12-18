@@ -10,8 +10,6 @@ const init = () => {
     newCar.addEventListener("click", addCar);
 
 
-    garage.print()
-
     // Deep links from the homepage: app.html#garage opens the garage; anything else opens the Add Car form
     if (window.location.hash === "#garage") {
         viewGarage();
