@@ -55,6 +55,11 @@
 
 <main class="section-pad">
     <div class="container">
+        <div id="localAppHint" class="alert alert-warning" role="status" hidden>
+            The public site is a static preview and cannot save or load garage data.
+            To use the garage locally, run <code>npm start</code> and
+            <a href="http://127.0.0.1:3000/html/app.html">open the local app</a>.
+        </div>
         <div id="roverlog" class="d-flex flex-wrap gap-2 mb-4">
             <button id="addCar" class="btn btn-tab active" aria-pressed="true">Add Car</button>
             <button id="viewGarage" class="btn btn-tab" aria-pressed="false">View Garage</button>

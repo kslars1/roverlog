@@ -1,3 +1,16 @@
+const getStaticPreviewRedirect = (location) => {
+    const previewPorts = ["5500", "5501", "8000", "8080", "8081", "5173", "4173", "4200"];
+    const localHosts = ["localhost", "127.0.0.1", "[::1]"];
+    const isPreview = (location.protocol === "http:" || location.protocol === "https:") &&
+        localHosts.includes(location.hostname) && previewPorts.includes(location.port);
+    if (!isPreview && location.protocol !== "file:") return null;
+
+    const target = new URL("http://127.0.0.1:3000/html/app.html");
+    target.search = location.search;
+    target.hash = location.hash;
+    return target.href;
+}
+
 const api = async (url, options = {}) => {
     let response;
     try {
@@ -13,7 +26,11 @@ const api = async (url, options = {}) => {
     }
 
     const contentType = (response.headers?.get("content-type") || "").split(";")[0].trim().toLowerCase();
-    if (contentType && contentType !== "application/json" && !contentType.endsWith("+json")) {
+    const isJson = contentType === "application/json" || contentType.endsWith("+json");
+    if ((response.status === 404 || response.status === 405) && !isJson) {
+        throw new Error(`The RoverLog API is unavailable at ${url} (HTTP ${response.status}). Run npm start and open http://127.0.0.1:3000 instead of Live Server or a static preview.`);
+    }
+    if (contentType && !isJson) {
         throw new Error(`Expected JSON from ${url}, but received ${contentType} (HTTP ${response.status}). Run npm start and open http://127.0.0.1:3000 instead of Live Server or a static preview.`);
     }
 

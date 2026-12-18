@@ -56,14 +56,14 @@ Open http://127.0.0.1:3000 and use **My Garage** to add a vehicle, log a job,
 and view its records. Refresh the page to see the saved data. Keep the server
 terminal open; errors are reported there and in the page.
 
-Do not open `index.html` with VS Code Live Server, another static preview, or
-directly from disk: those can show the page but do not run the `/api/vehicles`
-endpoint. If the garage reports that it received HTML instead of JSON, open
-http://127.0.0.1:3000 in your browser while `npm start` is running. If you
-changed `PORT` in `.env`, use that port instead. If the page reports that it
-cannot reach the server, check that `npm start` is still running and that its
-terminal shows `RoverLog is running`. The database must also be available for
-the server to start.
+Use http://127.0.0.1:3000 rather than VS Code Live Server or another static
+preview: those can show the page but do not run the `/api/vehicles` endpoint.
+The garage automatically opens the local app when opened from common local
+preview ports (including Live Server's default port, 5500) or directly from
+disk. Keep `npm start` running; if the page reports that it cannot reach the
+server, check that its terminal shows `RoverLog is running`. The database must
+also be available for the server to start. If you changed `PORT` in `.env`,
+open that port directly instead; the preview redirect uses the default port.
 
 This server is separate from any existing static-site hosting. The hosted site
 will not connect to your local MySQL database automatically. A public deployment

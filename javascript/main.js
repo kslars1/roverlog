@@ -2,6 +2,17 @@
 
 const init = () => {
 
+    const previewRedirect = getStaticPreviewRedirect(window.location);
+    if (previewRedirect) {
+        window.location.replace(previewRedirect);
+        return;
+    }
+
+    const host = window.location.hostname;
+    if (host && !["localhost", "127.0.0.1", "[::1]"].includes(host)) {
+        document.getElementById("localAppHint").hidden = false;
+    }
+
     header(); // load site header
 
     document.getElementById("viewGarage").addEventListener("click", viewGarage);

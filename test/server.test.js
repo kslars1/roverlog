@@ -176,7 +176,10 @@ test("garage API explains HTML, invalid JSON, and unreachable servers without hi
     });
 
     response = new Response("<!DOCTYPE html>", { status: 404, headers: { "Content-Type": "text/html" } });
-    await assert.rejects(request(), /text\/html \(HTTP 404\)/);
+    await assert.rejects(request(), /RoverLog API is unavailable at \/api\/vehicles \(HTTP 404\)/);
+
+    response = new Response("", { status: 405 });
+    await assert.rejects(request(), /RoverLog API is unavailable at \/api\/vehicles \(HTTP 405\)/);
 
     response = new Response("not JSON", { headers: { "Content-Type": "application/json" } });
     await assert.rejects(request(), /returned invalid JSON from \/api\/vehicles \(HTTP 200\)/);
@@ -186,11 +189,53 @@ test("garage API explains HTML, invalid JSON, and unreachable servers without hi
     });
     await assert.rejects(request(), { message: "Database unavailable" });
 
+    response = new Response(JSON.stringify({ error: "Vehicle not found." }), {
+        status: 404, headers: { "Content-Type": "application/json" }
+    });
+    await assert.rejects(request(), { message: "Vehicle not found." });
+
     response = new Response("[]", { headers: { "Content-Type": "application/vnd.roverlog+json" } });
     assert.equal(Array.isArray(await request()), true);
 
     failure = new TypeError("Failed to fetch");
     await assert.rejects(request(), /Cannot reach the RoverLog server\. Run npm start/);
+});
+
+test("local static previews open the running garage while the app and public site stay put", () => {
+    const garageSource = fs.readFileSync(path.join(__dirname, "..", "javascript", "garage.js"), "utf8");
+    const context = vm.createContext({ URL });
+    vm.runInContext(garageSource, context);
+    const redirect = (url) => {
+        context.location = new URL(url);
+        return vm.runInContext("getStaticPreviewRedirect(location)", context);
+    };
+
+    assert.equal(redirect("http://127.0.0.1:5500/html/app.html#garage"), "http://127.0.0.1:3000/html/app.html#garage");
+    assert.equal(redirect("http://localhost:8080/html/app.html?from=preview"), "http://127.0.0.1:3000/html/app.html?from=preview");
+    assert.equal(redirect("http://[::1]:5173/html/app.html"), "http://127.0.0.1:3000/html/app.html");
+    assert.equal(redirect("file:///project/html/app.html#garage"), "http://127.0.0.1:3000/html/app.html#garage");
+    assert.equal(redirect("http://127.0.0.1:3000/html/app.html"), null);
+    assert.equal(redirect("http://localhost:3001/html/app.html"), null);
+    assert.equal(redirect("https://roverlog.app/html/app.html"), null);
+    assert.equal(redirect("https://example.com:5500/html/app.html"), null);
+
+    const location = new URL("http://127.0.0.1:5500/html/app.html#garage");
+    let destination;
+    location.replace = (url) => { destination = url; };
+    context.window = { location };
+    const mainSource = fs.readFileSync(path.join(__dirname, "..", "javascript", "main.js"), "utf8");
+    vm.runInContext(mainSource, context);
+    vm.runInContext("window.onload()", context);
+    assert.equal(destination, "http://127.0.0.1:3000/html/app.html#garage");
+
+    const hint = { hidden: true };
+    context.window.location = new URL("https://roverlog.app/html/app.html");
+    context.document = { getElementById: (id) => id === "localAppHint" ? hint : { addEventListener() {} } };
+    context.header = () => {};
+    context.viewGarage = () => {};
+    context.addCar = () => {};
+    vm.runInContext("window.onload()", context);
+    assert.equal(hint.hidden, false);
 });
 
 test("job success links to records for the same vehicle without showing a link on failure", async () => {
